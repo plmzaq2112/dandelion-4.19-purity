@@ -1,0 +1,21 @@
+name: Build Kernel with RTL8188FU
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm gcc-aarch64-linux-gnu bc bison flex libssl-dev git
+      - name: Add RTL8188FU Driver
+        run: |
+          git clone --depth=1 https://github.com drivers/net/wireless/realtek/rtl8188fu
+          sed -i 's/CONFIG_POWER_SAVING = y/CONFIG_POWER_SAVING = n/' drivers/net/wireless/realtek/rtl8188fu/Makefile
+          echo -e "config RTL8188FU\n\ttristate \"Realtek 8188F USB WiFi\"\n\tdepends on USB" > drivers/net/wireless/realtek/rtl8188fu/Kconfig
+      - name: Compile Kernel
+        run: |
+          make ARCH=arm64 O=out CC=clang CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 blossom_purity_defconfig
+          make -j$(nproc) ARCH=arm64 O=out CC=clang CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 Image.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel-rtl8188fu
+          path: out/arch/arch64/boot/Image.gz
